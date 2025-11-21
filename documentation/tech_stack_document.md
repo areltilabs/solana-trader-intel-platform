@@ -1,90 +1,127 @@
-# Tech Stack Document
+# Tech Stack Document for solana-trader-intel-platform
 
-This document explains the key technologies chosen for the **codeguide-starter** project. It’s written in everyday language so anyone—technical or not—can understand why each tool was picked and how it supports the application.
+## Frontend Technologies
 
-## 1. Frontend Technologies
-The frontend is everything the user sees and interacts with. For this project, we’ve used:
+The frontend of our platform is built to be fast, type-safe, and visually engaging. Here’s what we chose and why:
 
-- **Next.js (App Router)**
-  - A React framework that makes page routing, server-side rendering, and API routes very simple.
-  - Enhances user experience by pre-rendering pages on the server or at build time, leading to faster initial load.
+- **Next.js 15 (App Router)**
+  - Provides server-side rendering (SSR) for faster initial page loads.
+  - Lets us mix Server Components (for data fetching) and Client Components (for interactivity).
 - **React 18**
-  - The underlying library for building user interfaces with reusable components.
-  - Provides a smooth, interactive experience thanks to its virtual DOM and modern hooks.
+  - Powers our UI with modern hooks and concurrent features.
 - **TypeScript**
-  - A superset of JavaScript that adds types (labels for data).
-  - Helps catch errors early during development and makes the code easier to maintain.
-- **CSS (globals.css & theme.css)**
-  - **globals.css** applies base styles (fonts, colors, resets) across the entire app.
-  - **dashboard/theme.css** defines the look and feel specific to the dashboard area.
-  - This separation keeps styles organized and avoids accidental style conflicts.
+  - Adds compile-time checks to catch errors early, especially important with financial data.
+- **shadcn/ui + Tailwind CSS**
+  - Offers pre-built, accessible UI components and a utility-first styling approach.
+  - Supports dark mode out of the box and makes theming (e.g., neon accents) easy.
+- **Better Auth**
+  - Handles sign-up, sign-in, and sign-out flows securely.
+- **@solana/wallet-adapter-react**
+  - Enables wallet-based authentication and interactions for a seamless Web3 experience.
+- **Zustand (state management)**
+  - A lightweight store to manage real-time data updates without heavy boilerplate.
+- **WebSockets / gRPC-Web + msgpack**
+  - Streams live market events and AI signals to the UI with compressed payloads for low latency.
+- **Web Workers**
+  - Offloads heavy tasks like chart rendering so the UI stays responsive.
+- **TanStack Virtual (list virtualization)**
+  - Efficiently renders long lists (e.g., token scanners) by only drawing visible items.
 
-By combining these tools, we have a clear structure (Next.js folders for pages and layouts), safer code (TypeScript), and flexible styling with vanilla CSS.
+Together, these tools give us a responsive, theme-consistent, and highly interactive interface that’s easy to build on.
 
-## 2. Backend Technologies
-The backend handles data, user accounts, and the logic behind the scenes. Our choices here are:
+## Backend Technologies
 
-- **Next.js API Routes**
-  - Allows us to write server-side code (`route.ts` files) alongside our frontend in the same project.
-  - Runs on Node.js, so we can handle requests like sign-up, sign-in, and data fetching in one place.
-- **Node.js Runtime**
-  - The JavaScript environment on the server that executes our API routes.
-- **bcrypt** (npm package)
-  - A library for hashing passwords securely before storing them.
-  - Ensures that even if someone got access to our data, raw passwords aren’t visible.
-- **(Optional) NextAuth.js or JWT**
-  - While this starter kit shows a custom authentication flow, it can easily integrate services like NextAuth.js for email-based login or JWT (JSON Web Tokens) for stateless sessions.
+Our backend is a mix of relational, analytical, and real-time systems that power user data, high-speed market feeds, and AI insights:
 
-These components work together to receive user credentials, verify or store them securely, manage sessions or tokens, and deliver protected data back to the frontend.
+- **Drizzle ORM + PostgreSQL**
+  - Manages persistent data: user profiles, saved filters, API keys, and trade history.
+  - Type-safe queries ensure consistency with our TypeScript frontend.
+- **ClickHouse**
+  - Stores high-throughput tick and event data for fast analytics queries.
+- **Redis**
+  - Caches real-time state (e.g., order books, session data) for lightning-fast reads and Pub/Sub.
+- **Rust Execution Engine**
+  - Handles market event processing, anomaly detection, and trade execution logic.
+- **Python AI Advisor (sidecar)**
+  - Processes events, computes scores (e.g., Zer0 Score), and sends signals back to the UI.
+- **NATS Messaging**
+  - Acts as our event bus between Rust, Python, and the frontend gateway.
+- **WebSocket Gateway / gRPC-Web**
+  - Bridges NATS events into browser-friendly streams.
+- **Docker & docker-compose**
+  - Containerizes each service for consistent local development and testing.
 
-## 3. Infrastructure and Deployment
-Infrastructure covers where and how we host the app, as well as how changes get delivered:
+By separating user data, analytics, and real-time flows, the platform remains scalable and maintainable.
+
+## Infrastructure and Deployment
+
+We built our system with reliability, repeatability, and automation in mind:
 
 - **Git & GitHub**
-  - Version control system (Git) and remote hosting (GitHub) keep track of all code changes and allow team collaboration.
-- **Vercel (or Netlify)**
-  - A popular hosting service optimized for Next.js, with one-click deployments and global content delivery.
-  - Automatically rebuilds and deploys the site whenever code is pushed to the main branch.
-- **GitHub Actions (CI/CD)**
-  - Automates tasks like linting (ESLint), formatting (Prettier), and running any tests you add.
-  - Ensures that only clean, tested code goes live.
+  - Source control with pull requests and code reviews.
+- **Monorepo Structure**
+  - `frontend/`, `backend-rust/`, `backend-python/`, and `shared/` live side by side for easy coordination.
+- **Docker + docker-compose**
+  - Standardizes development environments and supports multi-container orchestration.
+- **CI/CD (GitHub Actions + Turborepo / path-based triggers)**
+  - Automatically runs linting, tests, and deployments when code changes.
+- **Hosting Platforms**
+  - **Frontend**: Vercel or any Docker-compatible cloud provider (AWS, DigitalOcean).
+  - **Backends**: Container clusters (ECS, Kubernetes) or managed services for ClickHouse and Redis.
+- **Environment Variables (.env)**
+  - Securely manage API keys (Helius, Birdeye, etc.) and service URLs.
 
-Together, these tools provide a reliable, scalable setup where every code change is tested and deployed quickly, with minimal manual work.
+This setup ensures that any change can be tested, reviewed, and rolled out with minimal manual steps.
 
-## 4. Third-Party Integrations
-While this starter kit is minimal by design, it already includes or can easily add:
+## Third-Party Integrations
 
-- **bcrypt**
-  - For secure password hashing (included as an npm dependency).
-- **NextAuth.js** (optional)
-  - A full-featured authentication library supporting email/password, OAuth, and more.
-- **Sentry or LogRocket** (optional)
-  - For real-time error tracking and performance monitoring in production.
+To deliver on-chain data, trading routes, and AI signals, we integrate several external services:
 
-These integrations help extend the app’s capabilities without building every feature from scratch.
+- **Jupiter, Meteora, Jito**
+  - Solana DEX aggregators for best-price swaps and bundle executions.
+- **Helius & Birdeye APIs**
+  - High-performance on-chain data feeds for tokens and transactions.
+- **Twitter API (optional)**
+  - Market sentiment analysis if you choose to add social signals.
 
-## 5. Security and Performance Considerations
-We’ve baked in several measures to keep users safe and the app running smoothly:
+These integrations enrich our platform with real-world data and execution paths without reinventing the wheel.
 
-Security:
-- Passwords are never stored in plain text—bcrypt hashes them with a random salt.
-- API routes can implement CSRF protection and input validation to block malicious requests.
-- Session tokens or cookies are marked secure and HttpOnly to prevent theft via JavaScript.
+## Security and Performance Considerations
 
-Performance:
-- Server-side rendering (SSR) and static site generation (SSG) in Next.js deliver pages faster.
-- Code splitting and lazy-loaded components ensure users only download what they need.
-- Global CSS and theme files are small and cached by the browser for quick repeat visits.
+We’ve built in safeguards and optimizations to protect user assets and keep the UI snappy:
 
-These strategies work together to give users a fast, secure experience every time.
+Security Measures:
+- **Better Auth + SIWS (Sign-In with Solana)**
+  - Combines email/password sessions with wallet-based login for flexible security.
+- **Environment Variable Management**
+  - Keeps secrets out of source code.
+- **Input Sanitization & XSS Protection**
+  - Cleans external data before rendering.
+- **Transaction Simulation**
+  - Checks trade parameters in the client to prevent accidental over-spending.
+- **Centralized Logging & Error Handling**
+  - Captures failed calls and transactions with full context.
 
-## 6. Conclusion and Overall Tech Stack Summary
-In building **codeguide-starter**, we chose technologies that:
+Performance Optimizations:
+- **Server Components & SSR**
+  - Reduces bundle size and speeds up first paint.
+- **Web Workers**
+  - Handles CPU-intensive tasks off-main-thread.
+- **msgpack for WebSockets**
+  - Compresses messages to lower latency.
+- **Virtualized Lists**
+  - Renders only items in view to boost scrolling performance.
+- **Zustand Store**
+  - Updates minimal React components upon state changes, avoiding full re-renders.
 
-- Align with modern web standards (Next.js, React, TypeScript).
-- Provide a clear, file-based project structure for rapid onboarding.
-- Offer built-in support for server-side rendering, API routes, and static assets.
-- Emphasize security through password hashing, session management, and safe defaults.
-- Enable easy scaling and future enhancements via modular code and optional integrations.
+## Conclusion and Overall Tech Stack Summary
 
-This stack strikes a balance between simplicity for newcomers and flexibility for experienced teams. It accelerates development of a secure authentication flow and a polished dashboard, while leaving room to plug in databases, test suites, and advanced features as the project grows.
+This tech stack was chosen to align with our goals of building a high-performance, real-time memecoin analysis and trading platform:
+
+- **Scalable Frontend**: Next.js 15, React 18, TypeScript, and Tailwind CSS ensure a responsive, themeable UI.
+- **Robust Backend**: Drizzle ORM with PostgreSQL for user data, ClickHouse for analytics, Redis for real-time state, plus Rust and Python microservices.
+- **Reliable Infrastructure**: Dockerized containers, monorepo CI/CD pipelines, and managed hosting give us repeatable, safe deployments.
+- **Rich Integrations**: Solana DEX aggregators, on-chain data APIs, and optional social signal feeds keep our platform data-rich and execution-ready.
+- **Built-in Security & Speed**: Better Auth, SIWS, environment-based secrets, SSR, Web Workers, and message compression deliver a secure, low-latency user experience.
+
+Together, these technologies form a solid foundation—letting us focus on adding advanced AI signals, trade strategies, and the unique “Twin-Turbine” backend intelligence that will set this memecoin platform apart.
