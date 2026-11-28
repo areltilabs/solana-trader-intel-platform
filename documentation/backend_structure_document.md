@@ -1,179 +1,216 @@
 # Backend Structure Document
 
-This document outlines the backend architecture, hosting, and infrastructure for the **codeguide-starter** project. It uses plain language so anyone can understand how the backend is set up and how it supports the application.
+This document lays out the backend architecture, hosting setup, and infrastructure components for the Solana Trader Intel Platform. It’s written in everyday language so that anyone—even without a deep technical background—can understand how the backend is built, how data flows, and how the system stays secure and reliable.
 
 ## 1. Backend Architecture
 
-- **Framework and Design Pattern**
-  - We use **Next.js API Routes** to handle all server-side logic. These routes live alongside the frontend code in the same repository, making development and deployment simpler.
-  - The backend follows a **layered pattern**:
-    1. **API Layer**: Receives requests (login, registration, data fetch).  
-    2. **Service Layer**: Contains the core business logic (user validation, password hashing).  
-    3. **Data Access Layer**: Talks to the database via a simple ORM (e.g., Prisma or TypeORM).
+Overall, the backend is built as a set of small, focused services that talk to each other through a fast message bus. This style is sometimes called “microservices” or an “event-driven” approach. Here’s how it all fits together:
 
-- **Scalability**
-  - Stateless API routes can scale horizontally—new instances can spin up on demand.  
-  - We can add caching or a message queue (e.g., Redis or RabbitMQ) without changing the core code.
+• Event-Driven Core  
+  • A central message bus (NATS) passes events—like a sudden spike in trading volume—from one service to another.  
+  • This keeps services decoupled: the Rust execution engine doesn’t need to know about the Python AI advisor or the web server; it just publishes events.
 
-- **Maintainability**
-  - Code for each feature is grouped by route (authentication, dashboard).  
-  - A service layer separates complex logic from request handling.
+• Twin-Turbine Services  
+  • **Rust Engine**: Handles real-time data streaming, market events, and trade execution logic.  
+  • **Python AI Advisor**: Consumes events, runs machine-learning models to generate signals, and publishes results back to the bus.
 
-- **Performance**
-  - Lightweight Node.js handlers keep response times low.  
-  - Future use of database connection pooling and Redis for caching repeated queries.
+• API & Real-Time Layer  
+  • **REST API** (or gRPC-Web) serves user requests from the dashboard—things like fetching trade history, saving filters, or managing accounts.  
+  • **WebSocket Gateway** streams live events (market data, AI signals) to the frontend for real-time updates.
+
+• User-Facing Service  
+  • A Node.js/TypeScript service (Next.js API routes) handles authentication, user settings, and persists data in PostgreSQL.
+
+Why this design supports what we need:
+
+• Scalability: Each service can grow on its own—if market data spikes, we add more Rust workers; if AI analysis grows, we add more Python replicas.  
+• Maintainability: Small codebases, clear responsibilities, and versioned APIs make it easier to update and test.  
+• Performance: The message bus (NATS) delivers events in milliseconds, and WebSockets push updates instantly to users.
 
 ## 2. Database Management
 
-- **Database Choice**
-  - We recommend **PostgreSQL** for structured data and reliable transactions.  
-  - In-memory caching can be added later with **Redis** for session tokens or frequently read data.
+The platform uses three main data stores, each chosen for its strengths:
 
-- **Data Storage and Access**
-  - Use an ORM like **Prisma** or **TypeORM** to map JavaScript/TypeScript objects to database tables.
-  - Connection pooling ensures efficient use of database connections under load.
-  - Migrations track schema changes over time, keeping development, staging, and production in sync.
+• PostgreSQL (SQL)  
+  • Stores user accounts, profiles, API keys, saved filters, and historical trade summaries.  
+  • Benefits from strong consistency, ACID transactions, and powerful relational queries.
 
-- **Data Practices**
-  - Passwords are never stored in plain text—they are salted and hashed with **bcrypt** before saving.
-  - All outgoing data is typed and validated to prevent malformed records.
+• Redis (In-Memory Key-Value)  
+  • Holds session data, rate-limiting counters, and ephemeral state for real-time features (e.g., current token watchlist).  
+  • Provides sub-millisecond reads and writes for super-fast user experiences.
+
+• ClickHouse (Columnar Analytics)  
+  • Houses high-frequency tick data, orderbook snapshots, and event logs for historical analysis.  
+  • Optimized for aggregations and large-scale time-series queries.
+
+Data management practices:
+
+• Schema Migrations: Use Drizzle Kit for versioned updates in PostgreSQL.  
+• Backups: Automated nightly backups for Postgres and ClickHouse, plus point-in-time recovery where possible.  
+• Retention Policies: Keep Redis caches short-lived (minutes to hours), archive ClickHouse data older than 180 days to cheaper storage.
 
 ## 3. Database Schema
 
-### Human-Readable Format
+Below is a high-level, human-readable view of the main SQL tables in PostgreSQL. You can adapt this to your tool of choice.
 
-- **Users**
-  - **id**: Unique identifier  
-  - **email**: User’s email address (unique)  
-  - **password_hash**: Securely hashed password  
-  - **created_at**: Account creation timestamp
+Users Table:
+• Each row is one trader’s account.  
+• Columns: id, email, password_hash, created_at, updated_at, last_login.
 
-- **Sessions**
-  - **id**: Unique session record  
-  - **user_id**: Links to a user  
-  - **token**: Random string for authentication  
-  - **expires_at**: When the token stops working  
-  - **created_at**: When the session was created
+API_Keys Table:
+• Stores keys for programmatic access.  
+• Columns: id, user_id (foreign key), key_label, key_value (encrypted), created_at, revoked_at.
 
-- **DashboardItems** *(optional for dynamic data)*
-  - **id**: Unique record  
-  - **title**: Item title  
-  - **content**: Item details  
-  - **created_at**: When the item was added
+Profiles Table:
+• Optional profile info.  
+• Columns: user_id, display_name, avatar_url, bio, timezone.
 
-### SQL Schema (PostgreSQL)
+Saved_Filters Table:
+• User’s custom dashboard views.  
+• Columns: id, user_id, filter_name, filter_settings (JSON), created_at.
+
+Trade_History Table:
+• Summary of past trades.  
+• Columns: id, user_id, token_symbol, side (buy/sell), amount, price, fee, trade_timestamp.
+
+Wallet_Labels Table:
+• Friendly names for tracked wallets.  
+• Columns: id, user_id, wallet_address, label.
+
+Example SQL (PostgreSQL):
 ```sql
--- Users table
 CREATE TABLE users (
   id SERIAL PRIMARY KEY,
-  email VARCHAR(255) UNIQUE NOT NULL,
-  password_hash VARCHAR(255) NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now(),
+  last_login TIMESTAMP
 );
 
--- Sessions table
-CREATE TABLE sessions (
+CREATE TABLE api_keys (
   id SERIAL PRIMARY KEY,
-  user_id INT REFERENCES users(id) ON DELETE CASCADE,
-  token VARCHAR(255) UNIQUE NOT NULL,
-  expires_at TIMESTAMPTZ NOT NULL,
-  created_at TIMESTAMPTZ DEFAULT now()
+  user_id INTEGER REFERENCES users(id),
+  key_label TEXT,
+  key_value TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT now(),
+  revoked_at TIMESTAMP
 );
-
--- Dashboard items table
-CREATE TABLE dashboard_items (
-  id SERIAL PRIMARY KEY,
-  title TEXT NOT NULL,
-  content TEXT,
-  created_at TIMESTAMPTZ DEFAULT now()
-);
-```  
+-- And similarly for the other tables.
+```
 
 ## 4. API Design and Endpoints
 
-- **Approach**: We follow a **RESTful** style, grouping related endpoints under `/api` directories.
+The backend exposes a set of RESTful routes alongside a WebSocket endpoint for live updates:
 
-- **Key Endpoints**
-  - `POST /api/auth/register`  
-    • Accepts `{ email, password }`  
-    • Creates a new user and issues a session token  
-  - `POST /api/auth/login`  
-    • Accepts `{ email, password }`  
-    • Verifies credentials and returns a session token  
-  - `POST /api/auth/logout`  
-    • Invalidates the session token on the server  
-  - `GET /api/dashboard/data`  
-    • Requires a valid session  
-    • Returns user-specific data or dashboard items  
+• Authentication & User Management  
+  • POST /api/auth/signup — Create a new account.  
+  • POST /api/auth/login — Sign in and receive a session token.  
+  • POST /api/auth/logout — Invalidate the current session.
 
-- **Communication**
-  - Frontend sends JSON requests; backend replies with JSON and appropriate HTTP status codes.  
-  - Protected routes check for a valid session token (in cookies or Authorization header).
+• Profile & Settings  
+  • GET /api/users/me — Fetch your profile details.  
+  • PUT /api/users/me — Update display name, avatar, etc.
+
+• API Keys  
+  • GET /api/keys — List your API keys.  
+  • POST /api/keys — Create a new key.  
+  • DELETE /api/keys/{key_id} — Revoke a key.
+
+• Dashboard Data  
+  • GET /api/filters — Fetch saved filters.  
+  • POST /api/filters — Save a new filter.  
+  • GET /api/trades — List historical trades (with optional date range).
+
+• Real-Time Updates  
+  • WebSocket wss://yourdomain.com/ws — Receive market events, AI signals, and execution updates in real time.  
+  • Messages are structured in JSON or MessagePack for compactness.
+
+Optional gRPC-Web endpoint can be added later for typed, low-latency calls between frontend and backend services.
 
 ## 5. Hosting Solutions
 
-- **Cloud Provider**:  
-  - **Vercel** (recommended) offers seamless Next.js deployments, auto-scaling, and built-in CDN.  
-  - Alternatively, **Netlify** or any Node.js-capable host will work.
+We recommend hosting on Amazon Web Services (AWS) for its reliability and suite of managed services:
 
-- **Benefits**
-  - **Reliability**: Global servers and failover across regions.  
-  - **Scalability**: Auto-scale serverless functions based on traffic.  
-  - **Cost-Effectiveness**: Pay-per-use model means low cost for small projects.
+• Compute  
+  • AWS Elastic Kubernetes Service (EKS) or Elastic Container Service (ECS) to run the Rust, Python, and Node.js containers.  
+  • Auto-scaling groups ensure you can handle traffic spikes without manual intervention.
+
+• Databases  
+  • Amazon RDS for PostgreSQL (managed backups, patches).  
+  • Amazon ElastiCache for Redis (clustered for high availability).  
+  • Self-managed ClickHouse on EC2 with automated snapshots, or use a hosted ClickHouse solution.
+
+• Storage & CDN  
+  • Amazon S3 for static assets and archived logs.  
+  • Amazon CloudFront as a CDN to serve frontend assets and reduce latency globally.
+
+Benefits:
+• High availability with multi-AZ deployments.  
+• Pay-as-you-go costs and easy capacity adjustments.  
+• Built-in security and compliance tools.
 
 ## 6. Infrastructure Components
 
-- **Load Balancer**
-  - Provided by the hosting platform—distributes API requests across function instances.
+• Load Balancer  
+  • AWS Application Load Balancer (ALB) routes HTTP(s) traffic to your containers.
 
-- **CDN (Content Delivery Network)**
-  - Vercel’s global edge network caches static assets (CSS, JS, images) for faster page loads.
+• Caching & Message Bus  
+  • Redis cluster for session and state caching.  
+  • NATS for event-driven communication between services.
 
-- **Caching**
-  - **Redis** (optional) for session storage or caching dashboard queries to reduce database load.
+• Content Delivery Network  
+  • CloudFront to cache and serve static files (JS bundles, images).
 
-- **Object Storage**
-  - For file uploads or backups, integrate with AWS S3 or similar services.
+• Container Orchestration  
+  • Kubernetes (on EKS) or ECS to manage service deployments, restarts, and rollbacks.
 
-- **Message Queue**
-  - In future, use **RabbitMQ** or **Kafka** for background tasks (e.g., email notifications).
+• Secrets & Config Management  
+  • AWS Secrets Manager or Parameter Store to hold database credentials, API keys, and environment variables securely.
 
 ## 7. Security Measures
 
-- **Authentication & Authorization**
-  - Passwords hashed with **bcrypt** and salted.  
-  - Session tokens stored in secure, HttpOnly cookies or Authorization headers.  
-  - Protected endpoints verify tokens before proceeding.
+• Authentication & Authorization  
+  • Better Auth library with password hashing and session management.  
+  • Future extension to Sign-In with Solana (SIWS) for wallet-based login.
 
-- **Data Encryption**
-  - **HTTPS/TLS** encrypts data in transit.  
-  - Database connections use SSL to encrypt data between the app and the database.
+• Data Protection  
+  • HTTPS everywhere (TLS 1.2+).  
+  • Encrypt sensitive data at rest in databases and in transit between services.
 
-- **Input Validation**
-  - Every incoming request is validated (e.g., valid email format, password length) to prevent SQL injection or other attacks.
+• Input Validation & Sanitization  
+  • Always validate and sanitize user inputs and external API data to prevent injection and XSS.
 
-- **Web Security Best Practices**
-  - Enable **CORS** policies to limit allowed origins.  
-  - Use **CSRF tokens** or same-site cookies to prevent cross-site requests.  
-  - Set secure headers with **Helmet** or a similar middleware.
+• Rate Limiting & Throttling  
+  • Redis-backed counters to protect endpoints from abuse and brute-force attacks.
+
+• Secrets Management  
+  • Store all credentials in AWS Secrets Manager, never in plain .env files in code.
+
+• Compliance  
+  • Regular vulnerability scans and automated dependency updates.  
+  • Audit trails of user actions and administrative changes.
 
 ## 8. Monitoring and Maintenance
 
-- **Performance Monitoring**
-  - Integrate **Sentry** or **LogRocket** for real-time crash reporting and performance tracing.  
-  - Use Vercel’s built-in analytics to track request latencies and error rates.
+• Performance Monitoring  
+  • Prometheus (or AWS CloudWatch) to collect metrics from services.  
+  • Grafana dashboards for real-time visibility into throughput, latency, error rates.
 
-- **Logging**
-  - Structured logs (JSON) for all API requests and errors, shipped to a log management service like **Datadog** or **Logflare**.
+• Logging  
+  • Centralized log aggregation with ELK Stack (Elasticsearch, Logstash, Kibana) or CloudWatch Logs.  
+  • Structured logs (JSON) including request IDs for tracing.
 
-- **Health Checks**
-  - Define a `/health` endpoint that returns a 200 status if the service is up and the database is reachable.
+• Alerts & Incident Response  
+  • Define alerts on high error rates, CPU/memory spikes, and database slow queries.  
+  • Integrate with Slack or PagerDuty for on-call notifications.
 
-- **Maintenance Strategies**
-  - Automated migrations run on deploy to keep the database schema up to date.  
-  - Scheduled dependency audits and security scans (e.g., `npm audit`).
-  - Regular backups of the database (daily or weekly depending on usage).
+• Maintenance Practices  
+  • Apply security patches in non-peak hours with zero-downtime rolling updates.  
+  • Regular database vacuum and optimization for Postgres and ClickHouse.
 
 ## 9. Conclusion and Overall Backend Summary
 
-The backend for **codeguide-starter** is built on Next.js API Routes and Node.js, paired with PostgreSQL for data and optional Redis for caching. It follows a clear layered architecture that keeps code easy to maintain and extend. With RESTful endpoints for authentication and data, secure practices like password hashing and HTTPS, and hosting on Vercel for scalability and global performance, this setup meets the project’s goals for a fast, secure, and developer-friendly foundation. Future enhancements—such as background job queues, advanced monitoring, or richer data models—can be added without disrupting the core structure.
+In summary, the Solana Trader Intel Platform backend is a collection of microservices—each doing one job well—connected by a lightning-fast message bus. We use PostgreSQL for user data, ClickHouse for analytics, and Redis for real-time state. Our APIs are RESTful, with a WebSocket channel for live market and AI signals. Everything runs in containers on AWS, behind a load balancer and CDN, ensuring fast, reliable access for users around the world. Security, monitoring, and automated maintenance are baked in from day one.
+
+This setup aligns perfectly with the goal of a real-time memecoin analysis and automated trading ecosystem. It gives you the flexibility to scale each component independently, the clarity to maintain and extend the system, and the performance to deliver instant insights and trades to your users.

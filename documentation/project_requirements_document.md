@@ -1,117 +1,110 @@
-# Project Requirements Document: codeguide-starter
-
----
+# Project Requirements Document: solana-trader-intel-platform
 
 ## 1. Project Overview
 
-The **codeguide-starter** project is a boilerplate web application that provides a ready-made foundation for any web project requiring secure user authentication and a post-login dashboard. It sets up the common building blocks—sign-up and sign-in pages, API routes to handle registration and login, and a simple dashboard interface driven by static data. By delivering this skeleton, it accelerates development time and ensures best practices are in place from day one.
+The solana-trader-intel-platform is a full-stack Next.js 15 starter template designed to serve as the frontend foundation for a memecoin analysis and automated trading ecosystem on Solana. Out of the box, it provides secure user authentication, a protected interactive dashboard, a rich component library, and a type-safe database layer—all powered by modern TypeScript and Tailwind CSS. While it doesn’t implement Solana-specific trading logic yet, it gives you a battle-tested scaffold so you can focus entirely on plugging in the “Twin-Turbine” backend services (Rust execution engine and Python AI advisor) and Web3 wallet integrations.
 
-This starter kit is being built to solve the friction developers face when setting up repeated common tasks: credential handling, session management, page routing, and theming. Key objectives include: 1) delivering a fully working authentication flow (registration & login), 2) providing a gated dashboard area upon successful login, 3) establishing a clear, maintainable project structure using Next.js and TypeScript, and 4) demonstrating a clean theming approach with global and section-specific CSS. Success is measured by having an end-to-end login journey in under 200 lines of code and zero runtime type errors.
-
----
+This platform is being built to accelerate development of a production-grade trading interface that can ingest high-frequency data, present real-time signals and charts, manage user preferences, and execute trades via Solana protocols. Key objectives include: delivering a secure, responsive UI; enabling live data streams through WebSockets or gRPC-Web; enforcing end-to-end type safety; and establishing a scalable monorepo-ready architecture that can be extended with advanced AI-driven insights.
 
 ## 2. In-Scope vs. Out-of-Scope
 
-### In-Scope (Version 1)
-- User registration (sign-up) form with validation
-- User login (sign-in) form with validation
-- Next.js API routes under `/api/auth/route.ts` handling:
-  - Credential validation
-  - Password hashing (e.g., bcrypt)
-  - Session creation or JWT issuance
-- Protected dashboard pages under `/dashboard`:
-  - `layout.tsx` wrapping dashboard content
-  - `page.tsx` rendering static data from `data.json`
-- Global application layout in `/app/layout.tsx`
-- Basic styling via `globals.css` and `dashboard/theme.css`
-- TypeScript strict mode enabled
+### In-Scope (v1)
+- **User Authentication**: Email/password sign-up, sign-in, sign-out via Better Auth library. Basic session management.  
+- **Dashboard Shell**: Protected dashboard page with static JSON mock data to be replaced by live feeds.  
+- **UI Component Library**: Built with React 18, shadcn/ui, and Tailwind CSS (dark gradient theme with neon accents).  
+- **Type-Safe Persistence**: Drizzle ORM integration with PostgreSQL for user data (profiles, filter presets, trade history).  
+- **Real-Time Layer Stub**: Placeholder code for WebSocket or gRPC-Web connection and a global Zustand store.  
+- **Containerization**: Docker + docker-compose configuration for the frontend service.  
+- **Project Structure**: `/app`, `/components`, `/lib`, `/db` directories scaffolded for expansion.
 
-### Out-of-Scope (Later Phases)
-- Integration with a real database (PostgreSQL, MongoDB, etc.)
-- Advanced authentication flows (password reset, email verification, MFA)
-- Role-based access control (RBAC)
-- Multi-tenant or white-label theming
-- Unit, integration, or end-to-end testing suites
-- CI/CD pipeline and production deployment scripts
-
----
+### Out-of-Scope (Phase 2+)
+- **Wallet-Based Authentication**: Sign-In With Solana (SIWS) and on-chain wallet sessions.  
+- **Live Data Feeds**: Actual integration with Rust execution engine, Python AI advisor, NATS, or Solana RPC.  
+- **Trading Execution Logic**: Jupiter swaps, Jito bundles, orderbook interactions.  
+- **Advanced Analytics DB**: ClickHouse for tick data and Redis for real-time state management.  
+- **AI Advisor UI**: OrbAdvisor overlays, Zer0 Score calculation display.  
+- **Comprehensive Testing**: Full integration and E2E test suites (basic Jest setup only).
 
 ## 3. User Flow
 
-A new visitor lands on the root URL and sees a welcome page with options to **Sign Up** or **Sign In**. If they choose Sign Up, they fill in their email, password, and hit “Create Account.” The form submits to `/api/auth/route.ts`, which hashes the password, creates a new user session or token, and redirects them to the dashboard. If any input is invalid, an inline error message explains the issue (e.g., “Password too short”).
+A new user lands on the marketing homepage (future build) and clicks “Sign Up.” They enter their email and password and confirm via email link. Once authenticated, they’re redirected to the protected dashboard. The left sidebar shows navigation links (Dashboard, Token Scanner, Portfolio, Settings). The main area displays mock token data, price charts, and an alerts panel. A placeholder “Connect Wallet” button sits in the header for later Solana wallet integration.
 
-Once authenticated, the user is taken to the `/dashboard` route. Here they see a sidebar or header defined by `dashboard/layout.tsx`, and the main panel pulls in static data from `data.json`. They can log out (if that control is present), but otherwise their entire session is managed by server-side cookies or tokens. Returning users go directly to Sign In, submit credentials, and upon success they land back on `/dashboard`. Any unauthorized access to `/dashboard` redirects back to Sign In.
-
----
+As the user explores, they click “Token Scanner” and see a virtualized list of tokens powered by static JSON. They filter by volume and market cap presets. Selecting a token opens a detail page with a larger chart and an orderbook placeholder. Meanwhile, the global Zustand store would handle real-time updates once the WebSocket connection is live. They can navigate to “Settings” to manage API keys, update profile information stored in the PostgreSQL database, and log out securely.
 
 ## 4. Core Features
 
-- **Sign-Up Page (`/app/sign-up/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Sign-In Page (`/app/sign-in/page.tsx`)**: Form fields for email & password, client-side validation, POST to `/api/auth`.
-- **Authentication API (`/app/api/auth/route.ts`)**: Handles both registration and login based on HTTP method, integrates password hashing (bcrypt) and session or JWT logic.
-- **Global Layout (`/app/layout.tsx` + `globals.css`)**: Shared header, footer, and CSS resets across all pages.
-- **Dashboard Layout (`/app/dashboard/layout.tsx` + `dashboard/theme.css`)**: Sidebar or top nav for authenticated flows, section-specific styling.
-- **Dashboard Page (`/app/dashboard/page.tsx`)**: Reads `data.json`, renders it as cards or tables.
-- **Static Data Source (`/app/dashboard/data.json`)**: Example dataset to demo dynamic rendering.
-- **TypeScript Configuration**: `tsconfig.json` with strict mode and path aliases (if any).
+- **Authentication Module**  
+  • Email/password sign-up, sign-in, sign-out (Better Auth)  
+  • Session handling and protected routes  
 
----
+- **Dashboard & Navigation**  
+  • Protected `/dashboard` route with sidebar navigation  
+  • Mock data panels for portfolio overview and alerts  
+
+- **Token Scanner**  
+  • Virtualized token list component  
+  • Filter presets and search input  
+
+- **UI Component Library**  
+  • shadcn/ui primitives extended via `/components/ui`  
+  • Themed charts, panels, buttons, modals  
+
+- **Database Layer**  
+  • Drizzle ORM schema for PostgreSQL  
+  • User profiles, settings, saved filters  
+
+- **Real-Time Communication Stub**  
+  • WebSocket/gRPC-Web manager placeholder  
+  • Global Zustand store for state updates  
+
+- **Containerization & Configuration**  
+  • Dockerfile and docker-compose.yml  
+  • .env management for secrets  
 
 ## 5. Tech Stack & Tools
 
-- **Framework**: Next.js (App Router) for file-based routing, SSR/SSG, and API routes.
-- **Language**: TypeScript for type safety.
-- **UI Library**: React 18 for component-based UI.
-- **Styling**: Plain CSS via `globals.css` (global reset) and `theme.css` (sectional styling). Can easily migrate to CSS Modules or Tailwind in the future.
-- **Backend**: Node.js runtime provided by Next.js API routes.
-- **Password Hashing**: bcrypt (npm package).
-- **Session/JWT**: NextAuth.js or custom JWT logic (to be decided in implementation).
-- **IDE & Dev Tools**: VS Code with ESLint, Prettier extensions. Optionally, Cursor.ai for AI-assisted coding.
-
----
+- **Frontend**: Next.js 15 (App Router), React 18, TypeScript  
+- **UI & Styling**: shadcn/ui component library, Tailwind CSS (JIT mode)  
+- **Authentication**: Better Auth (email/password sessions)  
+- **State Management**: Zustand  
+- **Real-Time Comm**: Placeholder for WebSocket or gRPC-Web  
+- **Database**: Drizzle ORM + PostgreSQL (persistent user data)  
+- **Containerization**: Docker, docker-compose  
+- **Testing (Scaffold)**: Jest for unit tests (integration/E2E phased)  
+- **Future Backends**: Rust execution engine (NATS), Python AI advisor  
+- **Optional DBs**: ClickHouse (analytics), Redis (real-time state)  
 
 ## 6. Non-Functional Requirements
 
-- **Performance**: Initial page load under 200 ms on a standard broadband connection. API responses under 300 ms.
-- **Security**:
-  - HTTPS only in production.
-  - Proper CORS, CSRF protection for API routes.
-  - Secure password storage (bcrypt with salt).
-  - No credentials or secrets checked into version control.
-- **Scalability**: Structure must support adding database integration, caching layers, and advanced auth flows without rewiring core app.
-- **Usability**: Forms should give real-time feedback on invalid input. Layout must be responsive (mobile > 320 px).
-- **Maintainability**: Code must adhere to TypeScript strict mode. Linting & formatting enforced by ESLint/Prettier.
-
----
+- **Performance**:  Initial page load ≤ 1 second (SSRed), dashboard updates < 200 ms (with mock data).  
+- **Scalability**: UI must handle rendering thousands of tokens via virtualization.  
+- **Security**:  
+  • HTTPS-only cookies for sessions  
+  • Input sanitization to prevent XSS  
+  • Environment variable management for API keys  
+- **Usability**:  
+  • Dark mode with high-contrast neon accents  
+  • Accessible components (ARIA roles)  
+- **Reliability**:  
+  • 99.9% uptime target  
+  • Graceful error handling in UI (retry buttons)  
 
 ## 7. Constraints & Assumptions
 
-- **No Database**: Dashboard uses only `data.json`; real database integration is deferred.
-- **Node Version**: Requires Node.js >= 14.
-- **Next.js Version**: Built on Next.js 13+ App Router.
-- **Authentication**: Assumes availability of bcrypt or NextAuth.js at implementation time.
-- **Hosting**: Targets serverless or Node.js-capable hosting (e.g., Vercel, Netlify).
-- **Browser Support**: Modern evergreen browsers; no IE11 support required.
-
----
+- **Backend Availability**: Assume Solana nodes, NATS server, Rust and Python services will be available in a later phase.  
+- **Wallet Integration**: SIWS and on-chain wallet sessions are deferred to Phase 2.  
+- **API Rate Limits**: External API quotas (Helius, Birdeye) will require backoff logic in the client.  
+- **Developer Environment**: Node.js 20+, Docker Desktop, and a Postgres instance via docker-compose.  
+- **Monorepo Structure**: This codebase will live in `frontend/` of a larger monorepo alongside backend-rust/ and backend-python/.
 
 ## 8. Known Issues & Potential Pitfalls
 
-- **Static Data Limitation**: `data.json` is only for demo. A real API or database will be needed to avoid stale data.
-  *Mitigation*: Define a clear interface for data fetching so swapping to a live endpoint is trivial.
-
-- **Global CSS Conflicts**: Using global styles can lead to unintended overrides.
-  *Mitigation*: Plan to migrate to CSS Modules or utility-first CSS in Phase 2.
-
-- **API Route Ambiguity**: Single `/api/auth/route.ts` handling both sign-up and sign-in could get complex.
-  *Mitigation*: Clearly branch on HTTP method (`POST /register` vs. `POST /login`) or split into separate files.
-
-- **Lack of Testing**: No test suite means regressions can slip in.
-  *Mitigation*: Build a minimal Jest + React Testing Library setup in an early iteration.
-
-- **Error Handling Gaps**: Client and server must handle edge cases (network failures, malformed input).
-  *Mitigation*: Define a standard error response schema and show user-friendly messages.
+- **WebSocket Overload**: High-frequency data streams can overwhelm the client—use msgpack or binary protocols to shrink payloads.  
+- **API Rate Limits**: Without retry/backoff, calls to Solana RPC or third-party APIs may get throttled.  Suggest a client-side queue or debounce.  
+- **State Management**: Poorly scoped Zustand stores could trigger unnecessary re-renders—use selectors and shallow compares.  
+- **Virtualization Edge Cases**: Very tall lists (10k+ items) might experience scroll jank—ensure fixed item heights or windowing.  
+- **Type Drift**: Shared types between frontend, Rust, and Python must be kept in sync—establish a `/shared` types package.  
 
 ---
 
-This PRD should serve as the single source of truth for the AI model or any developer generating the next set of technical documents: Tech Stack Doc, Frontend Guidelines, Backend Structure, App Flow, File Structure, and IDE Rules. It contains all functional and non-functional requirements with no ambiguity, enabling seamless downstream development.
+This PRD lays out a clear roadmap for the AI model to generate subsequent technical documents—Tech Stack details, Frontend Guidelines, Backend Structure, App Flows, and File Structures—without ambiguity or missing information.

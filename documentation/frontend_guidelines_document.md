@@ -1,180 +1,134 @@
 # Frontend Guideline Document
 
-This document explains, in simple terms, how the frontend of the `codeguide-starter` project is structured, styled, and built. Anyone—technical or not—can read this and understand which tools are used, how components fit together, and what practices keep the app fast, reliable, and easy to maintain.
-
----
+This document outlines the frontend architecture, design principles, and technologies used in the `solana-trader-intel-platform` project. It is written in clear, everyday language so that anyone can understand how the frontend is set up and why certain choices were made.
 
 ## 1. Frontend Architecture
 
-**Core Frameworks and Libraries**
-- **Next.js (App Router)**: A React-based framework that provides file-based routing, server-side rendering (SSR), static site generation (SSG), and built-in API endpoints all in one project.
-- **React 18**: The library for building user interfaces using components and hooks.
-- **TypeScript**: A superset of JavaScript that adds static types, helping catch errors early and making the code easier to understand and refactor.
+We’ve built our frontend on a modern, scalable stack that balances performance and maintainability.
 
-**How It’s Organized**
-- The `app/` folder holds all pages and layouts. Each URL path corresponds to a folder:
-  - `/app/sign-in` and `/app/sign-up` for authentication pages.
-  - `/app/dashboard` for the protected user area.
-  - API routes live under `/app/api/auth/route.ts`.
-- Each route folder contains:
-  - `page.tsx` (the UI for that page)
-  - `layout.tsx` (wrapping structure, like headers or sidebars)
-  - Styles (e.g., `theme.css` in the dashboard).
+**Frameworks and Libraries**
+- **Next.js 15 (App Router)**: Provides both Server Components (for initial data fetches) and Client Components (for interactive elements). It also handles routing, code splitting, and image optimization out of the box.
+- **React 18**: Powers the UI layer with hooks, concurrent features, and a component-driven model.
+- **TypeScript**: Ensures type safety across the codebase, reducing runtime errors and improving code readability.
+- **Tailwind CSS + shadcn/ui**: A utility-first CSS framework paired with a set of accessible, prebuilt UI primitives to speed up styling.
+- **Better Auth**: Manages user sign-up, sign-in, and sign-out flows securely. It can be extended with wallet-based authentication (Sign-In with Solana) when needed.
+- **Drizzle ORM + PostgreSQL**: Handles type-safe, relational data for user profiles, saved filters, and trade histories.
+- **Docker & docker-compose**: Containerize the frontend for consistent development and production environments.
 
-**Why This Works**
-- **Scalability**: Adding new pages or features means creating new folders with their own layouts and pages. You don’t have to touch a central router file.
-- **Maintainability**: Code is separated by feature. Backend logic (API routes) lives alongside the frontend code for that feature, reducing context-switching.
-- **Performance**: Next.js pre-renders pages where possible and splits code by route, so users download only what’s needed.
-
----
+**How It Supports Scalability & Maintainability**
+- **Modular structure**: Clear directories (`/app`, `/components`, `/lib`, `/db`) keep code organized by feature.
+- **Component-driven development**: Each UI piece lives in its own folder, making reuse and testing straightforward.
+- **Server/Client boundary**: Next.js Server Components handle data loading, reducing bundle size and boosting initial load speed.
+- **Type sharing**: Shared type definitions can be reused across frontend, Rust, and Python services to prevent mismatches.
 
 ## 2. Design Principles
 
-1. **Usability**: Forms give instant feedback. Buttons and links are clearly labeled.
-2. **Accessibility**: Semantic HTML, proper color contrast, and focus outlines ensure people using screen readers or keyboards can navigate easily.
-3. **Responsiveness**: Layouts adapt from mobile (320px) up to large desktop screens. CSS media queries ensure content resizes and stacks neatly.
-4. **Consistency**: Shared global layout and styling mean pages look and feel like part of the same app.
+Our design focuses on three pillars: usability, accessibility, and responsiveness.
 
-**How We Apply Them**
-- Form fields use `aria-*` attributes and visible labels.
-- Error messages appear inline under inputs.
-- Navigation elements (header, sidebar) appear in every layout.
-- Breakpoints at 480px, 768px, and 1024px guide responsive adjustments.
+- **Usability**: Simple interactions, clear calls-to-action (e.g., neon-accented buttons for trading actions), and consistent layouts guide users through the trading process.
+- **Accessibility**: All UI elements follow ARIA guidelines, support keyboard navigation, and maintain high color contrast ratios. `shadcn/ui` components come with built-in accessibility checks.
+- **Responsiveness**: Tailwind’s mobile-first utilities ensure layouts adapt from phones to widescreen monitors. Key panels collapse gracefully, and hidden menus slide in on small screens.
 
----
+These principles show up in:
+- Color contrast for chart lines and text
+- Focus outlines on interactive elements
+- Responsive grids for the dashboard and token lists
 
 ## 3. Styling and Theming
 
 **Approach**
-- **Global Styles (`globals.css`)**: Resets, base typography, and common utility classes.
-- **Section Styles (`theme.css` in dashboard)**: Styles specific to the dashboard area (colors, layouts).
-- We follow a **BEM-inspired naming** for classes when writing new CSS to avoid conflicts and keep selectors clear.
-
-**Visual Style**: Modern flat design with subtle shadows for depth. Clear spacing and large touch targets on mobile.
-
-**Color Palette**
-- **Primary Blue**: #1E90FF  (buttons, highlights)
-- **Secondary Navy**: #2C3E50  (header, sidebar background)
-- **Accent Cyan**: #00CEC9  (links, hover states)
-- **Neutral Light**: #F8F9FA  (page backgrounds)
-- **Neutral Dark**: #2D3436  (text, icons)
-
-**Font**
-- **Inter** (sans-serif): Clean, modern, highly legible on screens. Fallback to system fonts like `-apple-system, BlinkMacSystemFont, sans-serif`.
+- We use **Tailwind CSS** (utility-first) alongside **shadcn/ui** primitives.
+- For any custom CSS, we follow a lightweight **BEM-inspired** naming scheme to avoid clashes.
+- No separate pre-processor—Tailwind handles nesting, variables, and dark mode.
 
 **Theming**
-- To keep a consistent look, all colors and font sizes are defined in CSS variables in `globals.css`:
-  ```css
-  :root {
-    --color-primary: #1E90FF;
-    --color-secondary: #2C3E50;
-    --color-accent: #00CEC9;
-    --color-bg: #F8F9FA;
-    --color-text: #2D3436;
-    --font-family: 'Inter', sans-serif;
-  }
-  ```
-- Components consume these variables for backgrounds, borders, and text.
+- Dark mode is the default. A toggle switches to a slightly lighter theme.
+- Theme variables (colors, shadows) live in `tailwind.config.js`, so adjustments are centralized.
 
----
+**Visual Style**
+- **Style**: Modern, cyberpunk-inspired with subtle glassmorphism overlays on key panels (slight blur and transparency). Neon accents highlight active elements.
+- **Color Palette**:
+  • Background Gradient: #0A0A0A → #1A1A1A
+  • Primary Accent: #00FFFF (cyan)
+  • Secondary Accent: #FF00FF (magenta)
+  • Success: #10B981 (emerald)
+  • Info: #3B82F6 (blue)
+  • Neutrals: #F3F4F6 (light), #E5E7EB (mid)
+  • Alerts: #EF4444 (red)
+
+**Font**
+- We use **Inter** for its clarity at small sizes and modern feel. Headings use a slightly bolder weight; body text remains regular.
 
 ## 4. Component Structure
 
-**File Layout**
-- `/app` (top-level folder)
-  - `layout.tsx`: Global wrapper (nav, footer).
-  - `page.tsx`: Landing or redirect logic.
-  - `/sign-in`, `/sign-up`, `/dashboard`, `/api/auth`
-    - Each has its own `layout.tsx` and `page.tsx`.
-- **Common Components**: Put reusable UI pieces (buttons, inputs, cards) into a `/components` folder at the project root.
+Components live in the `/components` folder, organized by feature:
+- `/components/ui/` – Base primitives from shadcn (Button, Modal, Input).
+- `/components/wallet/` – WalletConnectButton, SignInWithSolana, AccountMenu.
+- `/components/trading/` – QuickTradePanel, OrderbookTable, TradeHistory.
+- `/components/charts/` – PriceChart (uses Web Worker), VolumeSparkline.
+- `/components/advisor/` – OrbAdvisorOverlay, SignalAlert.
 
-**Reusability & Encapsulation**
-- Components are self-contained: each has its own styles (class names scoped to BEM) and behavior.
-- Shared logic (e.g., API calls) lives in `/lib` or `/hooks` so pages import only what they need.
-
-**Benefits**
-- **Easier Maintenance**: Fix a bug in one button component, and it updates everywhere.
-- **Better Team Collaboration**: Developers can own specific components or pages without stepping on each other’s code.
-
----
+Why component-based? 
+- **Reusability**: Build once, use everywhere (e.g., a Button always looks and acts the same).
+- **Testability**: Each component has its own unit tests.
+- **Maintainability**: Isolation means bug fixes in one component don’t ripple across the app.
 
 ## 5. State Management
 
-**Current Approach**
-- **Local State**: React `useState` and `useEffect` for form values, loading flags, and error messages.
-- **Server State**: Fetch data (e.g., dashboard JSON) directly in page components or using React Server Components.
+We use **Zustand** for global state and local component state as needed.
+- **Global store**: Manages user session, live market data, AI signals, and UI preferences.
+- **WebSocket manager**: A service in `/lib/services` opens a socket to the backend, listens for events, and updates the Zustand store.
+- **Server state**: Next.js data fetching (via Server Components or React Query) handles initial loads like user profile and saved filters.
 
-**Sharing State**
-- **React Context**: A simple auth context (`AuthContext`) holds the user’s session info, login/logout methods, and makes it available to any component.
-  - Located in `/context/AuthContext.tsx`.
-
-**Future Growth**
-- If complexity grows (deeply nested data, multiple user roles), consider:
-  - **Redux Toolkit** or **Zustand** for centralized state.
-  - Query libraries like **React Query** or **SWR** for caching and re-fetch logic.
-
----
+This blend ensures real-time updates without overloading components with prop drilling or complex context trees.
 
 ## 6. Routing and Navigation
 
-**Routing Library**
-- Built into **Next.js App Router**. Each folder under `/app` becomes a route automatically.
-- Layouts (`layout.tsx`) and pages (`page.tsx`) are colocated for that route.
+**Next.js App Router** handles routing:
+- `/app/layout.tsx` defines the main layout (header, sidebar, footer).
+- `/app/page.tsx` is the protected dashboard landing page.
+- Dynamic routes:
+  • `/app/token/[mint]/page.tsx` – Token detail view
+  • `/app/trenches/page.tsx` – Scanner view
 
-**Protected Pages**
-- The dashboard’s `layout.tsx` checks for a valid session (via cookie or context). If missing, it issues a server-side redirect to `/sign-in`.
-
-**Navigation Structure**
-- **Header**: Present in global layout with the app logo and conditional Sign In/Sign Out links.
-- **Sidebar**: Included in `dashboard/layout.tsx` with links to dashboard sections (expandable in future).
-
----
+**Navigation**
+- **Sidebar**: Collapsible menu with links to Dashboard, Trenches, Settings.
+- **Breadcrumbs**: Show the current path (e.g., Dashboard > Token > SOL).
+- Page transitions use **framer-motion** (optional) for smooth fades.
 
 ## 7. Performance Optimization
 
-1. **Code Splitting**: Next.js automatically breaks code by route. Users only load JS needed for the current page.
-2. **Lazy Loading**: For large components (charts, maps), wrap with `next/dynamic` to load them only when needed.
-3. **Image Optimization**: Use Next.js `<Image>` component to serve responsive, compressed images.
-4. **Caching**:
-   - Static assets (CSS, fonts) use long cache headers.
-   - API responses can be cached or ISR (Incremental Static Regeneration) applied.
-5. **Minification & Compression**: Next.js production builds automatically minify JS and CSS, and enable Brotli/Gzip on the CDN.
+We optimize for speed and smooth UX:
 
-These steps ensure fast page loads and smooth interactions.
-
----
+- **Code Splitting & Lazy Loading**: Dynamic `import()` for heavy components like charts and trading panels.
+- **Server Components**: Fetch initial data on the server to reduce client bundle sizes.
+- **Web Workers**: Offload chart calculations to a worker.
+- **Virtualized Lists**: Use TanStack Virtual for large token lists in the Trenches view.
+- **Asset Optimization**: Next.js Image and Font Optimization, `tailwindcss-purge` removes unused styles.
+- **Protocol Optimization**: Use MessagePack over WebSockets to cut payload size in half.
 
 ## 8. Testing and Quality Assurance
 
-**Unit Tests**
-- **Jest** + **React Testing Library** for components and utility functions.
-- Example: test that the Sign In form shows an error message when fields are empty.
+We maintain high frontend quality with multiple testing layers:
 
-**Integration Tests**
-- Combine multiple components and hooks; test API calls with **msw** (Mock Service Worker).
-
-**End-to-End (E2E) Tests**
-- **Cypress** or **Playwright** to simulate real user flows: signing up, logging in, and viewing the dashboard.
-
-**Linting & Formatting**
-- **ESLint** enforces code style and catches common bugs.
-- **Prettier** applies consistent formatting.
-- **Git Hooks** (via Husky) run linting/tests before each commit.
-
-**Continuous Integration (CI)**
-- **GitHub Actions** runs tests and lint on each pull request, preventing regressions.
-
----
+- **Unit Tests** (Jest + React Testing Library): Test individual components (buttons, modals), utility functions, and Zustand store logic.
+- **Integration Tests**: Verify flows between components (e.g., the WebSocket manager updating the store and triggering a chart update).
+- **End-to-End Tests** (Playwright): Automate critical user journeys such as:
+  • Sign up / Sign in with Solana
+  • Viewing the dashboard
+  • Executing a trade with simulated funds
+  • Checking real-time alerts
+- **Linting & Formatting**: ESLint (with TypeScript rules) and Prettier enforce code style. Husky pre-commit hooks run lint and tests.
+- **CI/CD**: GitHub Actions in a monorepo setup runs tests and linting on every pull request. Path-based triggers ensure only changed services are retested.
 
 ## 9. Conclusion and Overall Frontend Summary
 
-The `codeguide-starter` frontend is built on modern, well-established tools—Next.js, React, and TypeScript—and follows clear principles around usability, accessibility, and maintainability. Its file-based structure, component-driven approach, and CSS-variable theming keep things organized and consistent.
+This frontend setup delivers a solid foundation for a high-performance, real-time trading application. By combining **Next.js**, **React**, **TypeScript**, **Tailwind CSS**, and **Zustand**, we achieve a balance of speed, scalability, and developer happiness. 
 
-Key takeaways:
-- **Scalable Structure**: Add new features by creating new folders under `app/` without touching a central router.
-- **Component Reuse**: Shared UI pieces live in one place, making updates quick and error-free.
-- **Simple Styling**: Global and section-specific CSS, underpinned by CSS variables, ensures a unified look.
-- **Smooth Performance**: Next.js automatic optimizations plus best practices like lazy loading and caching.
-- **Quality Assurance**: A testing plan that covers unit, integration, and E2E scenarios, enforced by CI.
+Key highlights:
+- **Modular, component-driven** structure for easy expansion as new trading features arrive.
+- **Dark, neon-accented theme** that fits a modern trading interface.
+- **Real-time data flow** with WebSockets and MessagePack, keeping traders up to date.
+- **Robust testing** across unit, integration, and E2E layers.
 
-With these guidelines, any developer coming into the project can understand how the pieces fit together, how to follow existing patterns, and how to keep the app fast, reliable, and easy to grow.
+With these guidelines, any developer—regardless of background—can understand, run, and extend the frontend. It’s ready to plug into your Twin-Turbine backend and deliver an elite Solana trading experience.
